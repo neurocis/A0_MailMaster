@@ -1,0 +1,7 @@
+name: a0_mailmaster
+title: A0 MailMaster
+description: Per-agent email integration. Each chat owns its own IMAP/Exchange inbox and SMTP sender, configured from a bottom-tab panel like A0 Scheduler.
+version: 1.0.0
+settings_sections: []
+per_project_config: false
+per_agent_config: false

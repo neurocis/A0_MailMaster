@@ -1,0 +1,7 @@
+imapclient>=3.0.1
+html2text>=2024.2.26
+beautifulsoup4>=4.12.3
+markdown>=3.6
+exchangelib>=5.4.2
+webcolors>=24.8.0
+simpleeval>=0.9.13

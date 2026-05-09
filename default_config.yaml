@@ -1,0 +1,18 @@
+# A0 MailMaster default configuration
+#
+# Per-context (per-chat) account configuration is stored under:
+#   /a0/usr/chats/<contextid>/mail/account.json
+#
+# This default file only carries cross-context defaults that the bottom-tab UI
+# uses to seed a freshly-created mailbox. Real account secrets never live here.
+
+# Default cadence for new mailboxes (seconds)
+default_poll_interval_seconds: 60
+
+# Maximum number of recent inbound messages to keep cached for the bottom-tab
+# summary list. The UI shows up to `inbox_visible_count` of these.
+inbox_cache_count: 50
+inbox_visible_count: 10
+
+# Job-loop cadence for scanning the per-context mailboxes (seconds)
+job_loop_tick_seconds: 5
