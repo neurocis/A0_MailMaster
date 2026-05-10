@@ -80,12 +80,25 @@ export const store = createStore("mailMaster", {
   superordinates: [],
   selectedMessage: null,
   pollTimer: null,
+  mailHostEl: null,
+  mailLiftEls: [],
+  mailOutputEl: null,
+  mailResizeHandler: null,
+  mailResizeRaf: 0,
+  placementCleanupTimer: null,
 
   init() {},
 
   async toggle() {
     this.visible = !this.visible;
     if (this.visible) await this.onOpen();
+    else this.close();
+  },
+
+  close() {
+    this.visible = false;
+    this.selectedMessage = null;
+    this.cleanup();
   },
 
   async onOpen() {
@@ -96,11 +109,15 @@ export const store = createStore("mailMaster", {
     }
     await this.refresh();
     this.startAutoRefresh();
+    this.installMailResizeListener();
+    window.requestAnimationFrame(() => this.syncPanelPlacement());
   },
 
   cleanup() {
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.pollTimer = null;
+    this.removeMailResizeListener();
+    this.clearPanelPlacement();
   },
 
   startAutoRefresh() {
@@ -127,6 +144,7 @@ export const store = createStore("mailMaster", {
     try {
       const result = await this.call("list");
       this.hydrate(result);
+      window.requestAnimationFrame(() => this.syncPanelPlacement());
       if (showToast) toast("success", "Mail status refreshed.");
     } catch (e) {
       toast("error", e.message || String(e));
@@ -213,12 +231,251 @@ export const store = createStore("mailMaster", {
     try {
       const result = await this.call("read_message", { message_id: msg.message_id });
       this.selectedMessage = result.message || msg;
+      window.requestAnimationFrame(() => this.syncPanelPlacement());
     } catch (e) {
       toast("error", e.message || String(e));
     }
   },
 
-  closeMessage() { this.selectedMessage = null; },
+  closeMessage() { this.selectedMessage = null; window.requestAnimationFrame(() => this.syncPanelPlacement()); },
+
+
+  mailAnchor() { return document.querySelector(".a0-mailmaster-anchor"); },
+  mailButton() { return document.querySelector(".a0-mailmaster-anchor > .text-button"); },
+  mailActionHost() {
+    const anchor = this.mailAnchor();
+    return anchor?.closest?.(".chat-bottom-actions-bar") || anchor?.parentElement || anchor;
+  },
+  mailComposerReferenceEl(host) {
+    return document.getElementById("chat-input-container") || document.getElementById("input-section") || host;
+  },
+  mailComposerLiftTargets(host) {
+    const targets = [];
+    const add = (el) => {
+      if (!el || targets.includes(el)) return;
+      if (el.closest?.(".chat-bottom-actions-bar") || el.classList?.contains("chat-bottom-actions-bar")) return;
+      for (const existing of targets) if (existing && existing.contains?.(el)) return;
+      for (let i = targets.length - 1; i >= 0; i -= 1) if (el.contains?.(targets[i])) targets.splice(i, 1);
+      targets.push(el);
+    };
+    try {
+      const reference = this.mailComposerReferenceEl(host);
+      const progressBox = document.getElementById("progress-bar-box");
+      if (progressBox && !(reference && (progressBox === reference || progressBox.contains?.(reference) || reference.contains?.(progressBox)))) add(progressBox);
+      add(reference);
+    } catch (_e) {}
+    return targets;
+  },
+  liftComposerElements(host, lift) {
+    try {
+      const targets = this.mailComposerLiftTargets(host);
+      for (const previous of this.mailLiftEls || []) {
+        if (!targets.includes(previous)) {
+          previous.classList.remove("a0-mailmaster-compose-lifted");
+          previous.style.removeProperty("--a0-mail-panel-lift");
+        }
+      }
+      this.mailLiftEls = targets;
+      for (const el of targets) {
+        el.style.setProperty("--a0-mail-panel-lift", `${lift}px`);
+        el.classList.add("a0-mailmaster-compose-lifted");
+      }
+    } catch (_e) {}
+  },
+  clearComposerLift() {
+    try {
+      for (const el of this.mailLiftEls || []) {
+        el.classList.remove("a0-mailmaster-compose-lifted");
+        el.style.removeProperty("--a0-mail-panel-lift");
+      }
+      this.mailLiftEls = [];
+    } catch (_e) {}
+  },
+  mailOutputHost(host) {
+    try {
+      const history = document.getElementById("chat-history");
+      if (history) return history;
+      const hostRect = host?.getBoundingClientRect?.();
+      if (!hostRect) return null;
+      const candidates = Array.from(document.querySelectorAll('[data-role="messages"], .messages, .message-list, .chat-messages, .monologue, main, section'));
+      let best = null, bestScore = -Infinity;
+      for (const el of candidates) {
+        if (!el || el === host || host.contains(el) || el.contains(host)) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 260 || rect.height < 160) continue;
+        if (rect.bottom > hostRect.top + 24) continue;
+        if (rect.right < hostRect.left + 80 || rect.left > hostRect.right - 80) continue;
+        const style = window.getComputedStyle(el);
+        const canScroll = /(auto|scroll)/.test(`${style.overflowY} ${style.overflow}`) || el.scrollHeight > el.clientHeight + 24;
+        const verticalCloseness = Math.max(0, 420 - Math.abs(hostRect.top - rect.bottom));
+        const widthOverlap = Math.min(rect.right, hostRect.right) - Math.max(rect.left, hostRect.left);
+        const score = (canScroll ? 1000 : 0) + verticalCloseness + Math.max(0, widthOverlap) - Math.abs(rect.width - hostRect.width) * 0.15;
+        if (score > bestScore) { bestScore = score; best = el; }
+      }
+      return best;
+    } catch (_e) { return null; }
+  },
+  mailLowerChromeTop(host) {
+    try {
+      const hostRect = host?.getBoundingClientRect?.();
+      const inputSection = document.getElementById("input-section");
+      const progressBox = document.getElementById("progress-bar-box");
+      const candidates = [progressBox, inputSection, host].filter(Boolean);
+      let top = Number.POSITIVE_INFINITY;
+      for (const el of candidates) {
+        const rect = el.getBoundingClientRect();
+        if (!rect || rect.height <= 0) continue;
+        if (rect.bottom < 0) continue;
+        top = Math.min(top, rect.top);
+      }
+      if (Number.isFinite(top)) return Math.round(top);
+      return Math.round(hostRect?.top || 0);
+    } catch (_e) { return 0; }
+  },
+  liftOutputHost(host, lift) {
+    try {
+      const output = this.mailOutputHost(host);
+      if (this.mailOutputEl && this.mailOutputEl !== output) this.clearOutputLift();
+      if (!output) return;
+      this.mailOutputEl = output;
+      output.classList.add("a0-mailmaster-output-lifted");
+      if (!output.dataset.a0MailHasOriginals) {
+        const computed = window.getComputedStyle(output);
+        output.dataset.a0MailHasOriginals = "1";
+        output.dataset.a0MailOriginalHeight = output.style.height || "";
+        output.dataset.a0MailOriginalMaxHeight = output.style.maxHeight || "";
+        output.dataset.a0MailOriginalPaddingBottom = output.style.paddingBottom || "";
+        output.dataset.a0MailOriginalMarginBottom = output.style.marginBottom || "";
+        output.dataset.a0MailBasePaddingBottom = String(Number.parseFloat(computed.paddingBottom) || 0);
+        output.dataset.a0MailBaseHeight = String(output.getBoundingClientRect().height || output.clientHeight || 0);
+      }
+      const rect = output.getBoundingClientRect();
+      const lowerTop = this.mailLowerChromeTop(host);
+      const desiredBottom = Math.max(0, lowerTop - 2);
+      const targetHeightFromGeometry = Math.max(140, Math.round(desiredBottom - rect.top));
+      const baseHeight = Number.parseFloat(output.dataset.a0MailBaseHeight || "0") || rect.height || output.clientHeight || targetHeightFromGeometry;
+      const targetHeight = Math.min(Math.round(baseHeight), targetHeightFromGeometry);
+      const basePadding = Number.parseFloat(output.dataset.a0MailBasePaddingBottom || "0") || 0;
+      output.style.height = `${targetHeight}px`;
+      output.style.maxHeight = `${targetHeight}px`;
+      output.style.paddingBottom = `${Math.round(basePadding + Math.max(0, lift * 0.25))}px`;
+      output.style.marginBottom = "0px";
+    } catch (_e) {}
+  },
+  clearOutputLift() {
+    try {
+      if (!this.mailOutputEl) return;
+      const output = this.mailOutputEl;
+      output.classList.remove("a0-mailmaster-output-lifted");
+      output.style.height = output.dataset.a0MailOriginalHeight || "";
+      output.style.maxHeight = output.dataset.a0MailOriginalMaxHeight || "";
+      output.style.paddingBottom = output.dataset.a0MailOriginalPaddingBottom || "";
+      output.style.marginBottom = output.dataset.a0MailOriginalMarginBottom || "";
+      delete output.dataset.a0MailHasOriginals;
+      delete output.dataset.a0MailOriginalHeight;
+      delete output.dataset.a0MailOriginalMaxHeight;
+      delete output.dataset.a0MailOriginalPaddingBottom;
+      delete output.dataset.a0MailOriginalMarginBottom;
+      delete output.dataset.a0MailBasePaddingBottom;
+      delete output.dataset.a0MailBaseHeight;
+      this.mailOutputEl = null;
+    } catch (_e) {}
+  },
+  syncPanelPlacement() {
+    try {
+      if (this.placementCleanupTimer) { window.clearTimeout(this.placementCleanupTimer); this.placementCleanupTimer = null; }
+      const anchor = this.mailAnchor();
+      const button = this.mailButton();
+      const host = this.mailActionHost();
+      if (!anchor || !button || !host) return;
+      if (this.mailHostEl && this.mailHostEl !== host) {
+        this.mailHostEl.classList.remove("a0-mailmaster-host-lifted");
+        this.mailHostEl.style.removeProperty("--a0-mail-panel-lift");
+      }
+      this.mailHostEl = host;
+      const hostRect = host.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 800;
+      const margin = Number.parseFloat(getComputedStyle(anchor).getPropertyValue("--a0-mail-panel-margin")) || 8;
+      const anchorRect = anchor.getBoundingClientRect();
+      const reference = this.mailComposerReferenceEl(host);
+      const referenceRect = reference?.getBoundingClientRect?.();
+      const activeReferenceLift = reference ? (Number.parseFloat(reference.style.getPropertyValue("--a0-mail-panel-lift")) || Number.parseFloat(getComputedStyle(reference).getPropertyValue("--a0-mail-panel-lift")) || 0) : 0;
+      const panelBottom = Math.round(anchorRect.top || buttonRect.top || hostRect.top);
+      const referenceUnliftedBottom = referenceRect ? Math.round(referenceRect.bottom + activeReferenceLift) : null;
+      const originalComposerGap = referenceUnliftedBottom !== null ? Math.max(0, Math.round(panelBottom - referenceUnliftedBottom)) : 0;
+      const desiredComposerGap = Math.max(2, Math.round(margin * 0.35));
+      const panelViewportLimit = Math.max(160, Math.round(Math.min(viewportHeight - (margin * 2), panelBottom - margin)));
+      const baseHeight = Math.round(Math.min(330, panelViewportLimit, Math.max(210, viewportHeight * 0.27)));
+      const currentDesiredHeight = Math.min(panelViewportLimit, Math.max(baseHeight, originalComposerGap + desiredComposerGap));
+      const desiredHeight = Math.min(panelViewportLimit, Math.max(260, Math.round(currentDesiredHeight * 1.6)));
+      const lift = Math.max(0, Math.round(desiredHeight - originalComposerGap + desiredComposerGap));
+      const boundsCandidates = [referenceRect, document.getElementById("chat-input-container")?.getBoundingClientRect?.(), document.getElementById("input-section")?.getBoundingClientRect?.(), this.mailOutputHost(host)?.getBoundingClientRect?.(), hostRect].filter((rect) => rect && rect.width > 0);
+      const contentRect = boundsCandidates.find((rect) => rect.width >= 260) || hostRect;
+      const viewportWidth = window.innerWidth || document.documentElement.clientWidth || hostRect.width || 1024;
+      const panelLeft = Math.max(margin, Math.round(contentRect.left));
+      const panelRight = Math.min(viewportWidth - margin, Math.round(contentRect.right));
+      const panelWidth = Math.max(240, panelRight - panelLeft);
+      const offsetLeft = Math.round((anchorRect.left || buttonRect.left) - panelLeft);
+      const tabLeft = Math.max(0, Math.min(panelWidth - buttonRect.width, Math.round(buttonRect.left - panelLeft)));
+      anchor.style.setProperty("--a0-mail-panel-width", `${Math.round(panelWidth)}px`);
+      anchor.style.setProperty("--a0-mail-panel-height", `${desiredHeight}px`);
+      anchor.style.setProperty("--a0-mail-panel-max-height", `${desiredHeight}px`);
+      anchor.style.setProperty("--a0-mail-tab-offset-left", `${offsetLeft}px`);
+      anchor.style.setProperty("--a0-mail-tab-width", `${Math.ceil(buttonRect.width)}px`);
+      anchor.style.setProperty("--a0-mail-tab-left", `${tabLeft}px`);
+      host.classList.add("a0-mailmaster-host-lifted");
+      this.liftComposerElements(host, lift);
+      this.liftOutputHost(host, lift);
+    } catch (_e) {}
+  },
+  clearPanelPlacement() {
+    try {
+      const anchor = this.mailAnchor();
+      if (this.mailHostEl) {
+        this.mailHostEl.classList.remove("a0-mailmaster-host-lifted");
+        this.mailHostEl.style.removeProperty("--a0-mail-panel-lift");
+        this.mailHostEl = null;
+      }
+      if (anchor) {
+        anchor.style.removeProperty("--a0-mail-panel-width");
+        anchor.style.removeProperty("--a0-mail-panel-height");
+        anchor.style.removeProperty("--a0-mail-panel-max-height");
+        anchor.style.removeProperty("--a0-mail-tab-offset-left");
+        anchor.style.removeProperty("--a0-mail-tab-width");
+        anchor.style.removeProperty("--a0-mail-tab-left");
+      }
+      this.clearComposerLift();
+      this.clearOutputLift();
+    } catch (_e) {}
+  },
+  schedulePanelPlacement() {
+    try {
+      if (!this.visible) return;
+      if (this.mailResizeRaf) window.cancelAnimationFrame(this.mailResizeRaf);
+      this.mailResizeRaf = window.requestAnimationFrame(() => { this.mailResizeRaf = 0; this.syncPanelPlacement(); });
+    } catch (_e) {}
+  },
+  installMailResizeListener() {
+    try {
+      if (this.mailResizeHandler) return;
+      this.mailResizeHandler = () => this.schedulePanelPlacement();
+      window.addEventListener("resize", this.mailResizeHandler, { passive: true });
+      window.addEventListener("orientationchange", this.mailResizeHandler, { passive: true });
+      window.visualViewport?.addEventListener?.("resize", this.mailResizeHandler, { passive: true });
+    } catch (_e) {}
+  },
+  removeMailResizeListener() {
+    try {
+      if (this.mailResizeHandler) {
+        window.removeEventListener("resize", this.mailResizeHandler);
+        window.removeEventListener("orientationchange", this.mailResizeHandler);
+        window.visualViewport?.removeEventListener?.("resize", this.mailResizeHandler);
+        this.mailResizeHandler = null;
+      }
+      if (this.mailResizeRaf) { window.cancelAnimationFrame(this.mailResizeRaf); this.mailResizeRaf = 0; }
+    } catch (_e) {}
+  },
 
   formatDate(ts) {
     if (!ts) return "";
