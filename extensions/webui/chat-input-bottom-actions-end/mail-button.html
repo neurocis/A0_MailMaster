@@ -7,7 +7,8 @@
       align-items:stretch;
       vertical-align:top;
       --a0-mail-panel-margin:clamp(0.5rem,1.5vw,1.25rem);
-      --a0-mail-panel-width:calc(100vw - 1rem);
+      --a0-mail-panel-width:min(920px,calc(100vw - 1rem));
+      --a0-mail-panel-max-width:min(920px,calc(100vw - 1rem));
       --a0-mail-panel-max-height:min(1488px,96vh);
       --a0-mail-tab-offset-left:0px;
     }
@@ -25,8 +26,9 @@
       right:auto;
       bottom:calc(100% - 1px);
       z-index:10001;
-      width:var(--a0-mail-panel-width,calc(100vw - 1rem));
-      max-width:calc(100vw - 1rem);
+      width:var(--a0-mail-panel-width,min(920px,calc(100vw - 1rem)));
+      max-width:var(--a0-mail-panel-max-width,min(920px,calc(100vw - 1rem)));
+      box-sizing:border-box;
       height:var(--a0-mail-panel-height,auto);
       max-height:var(--a0-mail-panel-max-height,min(1488px,96vh));
       display:flex;
@@ -47,68 +49,72 @@
     .a0-mailmaster-slide-enter-to,.a0-mailmaster-slide-leave-from{transform:translateY(0) scale(1);opacity:1}
     .a0-mailmaster-head{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.75rem .9rem;border-bottom:1px solid var(--border-color,rgba(255,255,255,.12));flex:0 0 auto}
     .a0-mailmaster-title{display:flex;align-items:center;gap:.5rem;font-weight:800}.a0-mailmaster-status{font-size:.78rem;padding:.18rem .55rem;border-radius:999px;border:1px solid currentColor}.a0-mailmaster-status.ok{color:#35d66b}.a0-mailmaster-status.warn{color:#ffcf78}.a0-mailmaster-status.bad{color:#ff6b6b}
-    .a0-mailmaster-body{min-height:0;flex:1 1 auto;overflow:auto;padding:.85rem 1rem 1rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,380px);gap:.85rem}.a0-mail-card{border:1px solid var(--border-color,rgba(255,255,255,.1));border-radius:.7rem;background:color-mix(in srgb,currentColor 4%,transparent);padding:.75rem;min-width:0}.a0-mail-card h3{margin:0 0 .6rem;font-size:.95rem}
+    .a0-mailmaster-body{min-height:0;min-width:0;flex:1 1 auto;overflow:auto;overflow-x:hidden;padding:.85rem 1rem 1rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:.85rem}.a0-mail-card{border:1px solid var(--border-color,rgba(255,255,255,.1));border-radius:.7rem;background:color-mix(in srgb,currentColor 4%,transparent);padding:.75rem;min-width:0}.a0-mail-card h3{margin:0 0 .6rem;font-size:.95rem}
     .a0-mail-list{display:grid;gap:.45rem}.a0-mail-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center;padding:.55rem .6rem;border:1px solid var(--border-color,rgba(255,255,255,.08));border-radius:.55rem;cursor:pointer}.a0-mail-row:hover{background:color-mix(in srgb,currentColor 7%,transparent)}.a0-mail-row-main{min-width:0}.a0-mail-subject{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.a0-mail-meta,.a0-mail-snippet,.a0-mail-muted{font-size:.8rem;opacity:.72;overflow:hidden;text-overflow:ellipsis}.a0-mail-snippet{white-space:nowrap}.a0-mail-date{text-align:right;font-size:.76rem;opacity:.72;white-space:nowrap}
     .a0-mail-form{display:grid;gap:.55rem}.a0-mail-field{display:grid;gap:.2rem}.a0-mail-field label{font-size:.78rem;opacity:.75}.a0-mail-field input,.a0-mail-field select,.a0-mail-field textarea{width:100%;box-sizing:border-box;border:1px solid var(--border-color,rgba(255,255,255,.14));border-radius:.45rem;background:var(--background-secondary,#202020);color:inherit;padding:.42rem .5rem}.a0-mail-grid2{display:grid;grid-template-columns:1fr 5rem;gap:.45rem}.a0-mail-actions{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}.a0-mail-actions button,.a0-mail-close{border:1px solid var(--border-color,rgba(255,255,255,.18));border-radius:.45rem;background:var(--background-secondary,#202020);color:inherit;padding:.4rem .6rem;cursor:pointer}.a0-mail-actions button:hover,.a0-mail-close:hover{background:var(--color-background-hover,rgba(255,255,255,.08))}.a0-mail-actions button:disabled{opacity:.55;cursor:not-allowed}.a0-mail-message-drawer{position:absolute;inset:.75rem;z-index:10003;background:var(--background-primary,#151515);border:1px solid var(--border-color,rgba(255,255,255,.16));border-radius:.8rem;box-shadow:0 18px 65px rgba(0,0,0,.5);display:flex;flex-direction:column;overflow:hidden}.a0-mail-message-body{padding:.9rem;overflow:auto;white-space:pre-wrap}.a0-mail-empty{padding:1.5rem;text-align:center;opacity:.68}
-    @media(max-width:760px){.a0-mailmaster-body{grid-template-columns:1fr}.a0-mailmaster-panel{width:calc(100vw - 1rem);max-width:calc(100vw - 1rem)}}
+    @media(max-width:900px){.a0-mailmaster-body{grid-template-columns:1fr}.a0-mailmaster-panel{width:calc(100vw - 1rem);max-width:calc(100vw - 1rem)}}
   </style>
 </head>
 <body>
-  <div class="a0-mailmaster-anchor" x-data x-move-after=".a0-agent-calendar-tab-anchor">
+  <span class="a0-mailmaster-anchor" x-data x-move-after=".a0-agent-calendar-tab-anchor" @keydown.escape.window="$store.mailMaster?.close()">
+    <button
+      type="button"
+      class="text-button a0-mailmaster-toggle"
+      :class="{'a0-mail-open': $store.mailMaster && $store.mailMaster.visible}"
+      @click.prevent.stop="$store.mailMaster && $store.mailMaster.toggle()"
+      title="MailMaster"
+    ><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"></path><path d="m4 7 8 6 8-6"></path></svg><p>MailMaster</p></button>
     <template x-if="$store.mailMaster">
-      <div>
-        <button type="button" class="text-button a0-mailmaster-toggle" :class="{'a0-mail-open':$store.mailMaster.visible}" @click="$store.mailMaster.toggle()" title="MailMaster"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"></path><path d="m4 7 8 6 8-6"></path></svg><p>MailMaster</p></button>
-        <section
-          x-cloak
-          x-show="$store.mailMaster && $store.mailMaster.visible"
-          x-transition:enter="a0-mailmaster-slide-enter-active"
-          x-transition:enter-start="a0-mailmaster-slide-enter-from"
-          x-transition:enter-end="a0-mailmaster-slide-enter-to"
-          x-transition:leave="a0-mailmaster-slide-leave-active"
-          x-transition:leave-start="a0-mailmaster-slide-leave-from"
-          x-transition:leave-end="a0-mailmaster-slide-leave-to"
-          class="a0-mailmaster-panel"
-          role="dialog"
-          aria-label="A0 MailMaster"
-          @click.stop
-        >
-            <header class="a0-mailmaster-head">
-              <div class="a0-mailmaster-title">✉ A0 MailMaster <span class="a0-mailmaster-status" :class="$store.mailMaster.statusClass()" x-text="$store.mailMaster.statusLabel()"></span></div>
-              <div class="a0-mail-actions"><button @click="$store.mailMaster.forceRefresh()" :disabled="$store.mailMaster.loading">Refresh</button><button class="a0-mail-close" @click="$store.mailMaster.close()">Close</button></div>
-            </header>
-            <div class="a0-mailmaster-body">
-              <section class="a0-mail-card">
-                <h3>Recent messages</h3>
-                <template x-if="!$store.mailMaster.recent_messages.length"><div class="a0-mail-empty">No cached emails yet. Configure the account, then click Refresh.</div></template>
-                <div class="a0-mail-list">
-                  <template x-for="msg in $store.mailMaster.recent_messages.slice(0, $store.mailMaster.account.inbox_visible_count || 10)" :key="msg.message_id || msg.received_at">
-                    <div class="a0-mail-row" @click="$store.mailMaster.openMessage(msg)">
-                      <div class="a0-mail-row-main"><div class="a0-mail-subject" x-text="msg.subject || '(no subject)'"></div><div class="a0-mail-meta" x-text="msg.sender || ''"></div><div class="a0-mail-snippet" x-text="msg.snippet || ''"></div></div>
-                      <div class="a0-mail-date" x-text="$store.mailMaster.formatDate(msg.received_at)"></div>
-                    </div>
-                  </template>
+      <section
+        x-cloak
+        x-show="$store.mailMaster && $store.mailMaster.visible"
+        x-transition:enter="a0-mailmaster-slide-enter-active"
+        x-transition:enter-start="a0-mailmaster-slide-enter-from"
+        x-transition:enter-end="a0-mailmaster-slide-enter-to"
+        x-transition:leave="a0-mailmaster-slide-leave-active"
+        x-transition:leave-start="a0-mailmaster-slide-leave-from"
+        x-transition:leave-end="a0-mailmaster-slide-leave-to"
+        class="a0-mailmaster-panel"
+        role="dialog"
+        aria-label="A0 MailMaster"
+        @click.stop
+      >
+        <header class="a0-mailmaster-head">
+          <div class="a0-mailmaster-title">✉ A0 MailMaster <span class="a0-mailmaster-status" :class="$store.mailMaster.statusClass()" x-text="$store.mailMaster.statusLabel()"></span></div>
+          <div class="a0-mail-actions"><button @click="$store.mailMaster.forceRefresh()" :disabled="$store.mailMaster.loading">Refresh</button><button class="a0-mail-close" @click="$store.mailMaster.close()">Close</button></div>
+        </header>
+        <div class="a0-mailmaster-body">
+          <section class="a0-mail-card">
+            <h3>Recent messages</h3>
+            <template x-if="!$store.mailMaster.recent_messages.length"><div class="a0-mail-empty">No cached emails yet. Configure the account, then click Refresh.</div></template>
+            <div class="a0-mail-list">
+              <template x-for="msg in $store.mailMaster.recent_messages.slice(0, $store.mailMaster.account.inbox_visible_count || 10)" :key="msg.message_id || msg.received_at">
+                <div class="a0-mail-row" @click="$store.mailMaster.openMessage(msg)">
+                  <div class="a0-mail-row-main"><div class="a0-mail-subject" x-text="msg.subject || '(no subject)'"></div><div class="a0-mail-meta" x-text="msg.sender || ''"></div><div class="a0-mail-snippet" x-text="msg.snippet || ''"></div></div>
+                  <div class="a0-mail-date" x-text="$store.mailMaster.formatDate(msg.received_at)"></div>
                 </div>
-              </section>
-              <section class="a0-mail-card">
-                <h3>Account</h3>
-                <div class="a0-mail-form">
-                  <div class="a0-mail-field"><label>Provider</label><select x-model="$store.mailMaster.account.provider" @change="$store.mailMaster.providerChanged()"><option value="custom">Custom IMAP/SMTP</option><option value="gmail">Gmail</option><option value="icloud">iCloud</option><option value="microsoft365">Microsoft 365</option><option value="yahoo">Yahoo</option><option value="exchange">Exchange</option></select></div>
-                  <div class="a0-mail-field"><label>Email / username</label><input x-model="$store.mailMaster.account.username" autocomplete="username"></div>
-                  <div class="a0-mail-field"><label>Password / app password</label><input type="password" x-model="$store.mailMaster.account.password" autocomplete="current-password" :placeholder="$store.mailMaster.account.has_password ? 'Saved — leave blank to keep' : ''"></div>
-                  <div class="a0-mail-field"><label>IMAP server / port</label><div class="a0-mail-grid2"><input x-model="$store.mailMaster.account.imap_server"><input type="number" x-model.number="$store.mailMaster.account.imap_port"></div></div>
-                  <div class="a0-mail-field"><label>SMTP server / port</label><div class="a0-mail-grid2"><input x-model="$store.mailMaster.account.smtp_server"><input type="number" x-model.number="$store.mailMaster.account.smtp_port"></div></div>
-                  <div class="a0-mail-field"><label>Deliver to persistent superordinate (optional)</label><input list="a0-mailmaster-superordinates" x-model="$store.mailMaster.account.deliver_to" placeholder="e.g. Devvy"><datalist id="a0-mailmaster-superordinates"><template x-for="s in $store.mailMaster.superordinates" :key="s.id"><option :value="s.name"></option></template></datalist></div>
-                  <div class="a0-mail-field"><label>Agent instructions</label><textarea rows="3" x-model="$store.mailMaster.account.agent_instructions" placeholder="Mailbox-specific instructions for incoming email..."></textarea></div>
-                  <div class="a0-mail-field"><label>Poll interval seconds</label><input type="number" min="5" x-model.number="$store.mailMaster.account.poll_interval_seconds"></div>
-                  <div class="a0-mail-field"><label><input type="checkbox" x-model="$store.mailMaster.account.enabled"> Enabled</label></div>
-                  <div class="a0-mail-actions"><button @click="$store.mailMaster.saveAccount()" :disabled="$store.mailMaster.loading">Save</button><button @click="$store.mailMaster.testAccount()" :disabled="$store.mailMaster.loading">Test</button><button @click="$store.mailMaster.sendTest()" :disabled="$store.mailMaster.loading">Send test</button><button @click="$store.mailMaster.removeAccount()" :disabled="$store.mailMaster.loading">Remove</button></div>
-                  <div class="a0-mail-muted" x-text="$store.mailMaster.state.last_error ? 'Last error: ' + $store.mailMaster.state.last_error : 'Last poll: ' + ($store.mailMaster.formatDate($store.mailMaster.state.last_poll_at) || 'never')"></div>
-                </div>
-              </section>
+              </template>
             </div>
-            <template x-if="$store.mailMaster.selectedMessage"><aside class="a0-mail-message-drawer"><header class="a0-mailmaster-head"><div><strong x-text="$store.mailMaster.selectedMessage.subject || '(no subject)'"></strong><div class="a0-mail-muted" x-text="$store.mailMaster.selectedMessage.sender || ''"></div></div><button class="a0-mail-close" @click="$store.mailMaster.closeMessage()">Close</button></header><div class="a0-mail-message-body" x-text="$store.mailMaster.selectedMessage.body || $store.mailMaster.selectedMessage.snippet || ''"></div></aside></template>
           </section>
-      </div>
+          <section class="a0-mail-card">
+            <h3>Account</h3>
+            <div class="a0-mail-form">
+              <div class="a0-mail-field"><label>Provider</label><select x-model="$store.mailMaster.account.provider" @change="$store.mailMaster.providerChanged()"><option value="custom">Custom IMAP/SMTP</option><option value="gmail">Gmail</option><option value="icloud">iCloud</option><option value="microsoft365">Microsoft 365</option><option value="yahoo">Yahoo</option><option value="exchange">Exchange</option></select></div>
+              <div class="a0-mail-field"><label>Email / username</label><input x-model="$store.mailMaster.account.username" autocomplete="username"></div>
+              <div class="a0-mail-field"><label>Password / app password</label><input type="password" x-model="$store.mailMaster.account.password" autocomplete="current-password" :placeholder="$store.mailMaster.account.has_password ? 'Saved — leave blank to keep' : ''"></div>
+              <div class="a0-mail-field"><label>IMAP server / port</label><div class="a0-mail-grid2"><input x-model="$store.mailMaster.account.imap_server"><input type="number" x-model.number="$store.mailMaster.account.imap_port"></div></div>
+              <div class="a0-mail-field"><label>SMTP server / port</label><div class="a0-mail-grid2"><input x-model="$store.mailMaster.account.smtp_server"><input type="number" x-model.number="$store.mailMaster.account.smtp_port"></div></div>
+              <div class="a0-mail-field"><label>Deliver to persistent superordinate (optional)</label><input list="a0-mailmaster-superordinates" x-model="$store.mailMaster.account.deliver_to" placeholder="e.g. Devvy"><datalist id="a0-mailmaster-superordinates"><template x-for="s in $store.mailMaster.superordinates" :key="s.id"><option :value="s.name"></option></template></datalist></div>
+              <div class="a0-mail-field"><label>Agent instructions</label><textarea rows="3" x-model="$store.mailMaster.account.agent_instructions" placeholder="Mailbox-specific instructions for incoming email..."></textarea></div>
+              <div class="a0-mail-field"><label>Poll interval seconds</label><input type="number" min="5" x-model.number="$store.mailMaster.account.poll_interval_seconds"></div>
+              <div class="a0-mail-field"><label><input type="checkbox" x-model="$store.mailMaster.account.enabled"> Enabled</label></div>
+              <div class="a0-mail-actions"><button @click="$store.mailMaster.saveAccount()" :disabled="$store.mailMaster.loading">Save</button><button @click="$store.mailMaster.testAccount()" :disabled="$store.mailMaster.loading">Test</button><button @click="$store.mailMaster.sendTest()" :disabled="$store.mailMaster.loading">Send test</button><button @click="$store.mailMaster.removeAccount()" :disabled="$store.mailMaster.loading">Remove</button></div>
+              <div class="a0-mail-muted" x-text="$store.mailMaster.state.last_error ? 'Last error: ' + $store.mailMaster.state.last_error : 'Last poll: ' + ($store.mailMaster.formatDate($store.mailMaster.state.last_poll_at) || 'never')"></div>
+            </div>
+          </section>
+        </div>
+        <template x-if="$store.mailMaster.selectedMessage"><aside class="a0-mail-message-drawer"><header class="a0-mailmaster-head"><div><strong x-text="$store.mailMaster.selectedMessage.subject || '(no subject)'"></strong><div class="a0-mail-muted" x-text="$store.mailMaster.selectedMessage.sender || ''"></div></div><button class="a0-mail-close" @click="$store.mailMaster.closeMessage()">Close</button></header><div class="a0-mail-message-body" x-text="$store.mailMaster.selectedMessage.body || $store.mailMaster.selectedMessage.snippet || ''"></div></aside></template>
+      </section>
     </template>
-  </div>
+  </span>
 </body>
